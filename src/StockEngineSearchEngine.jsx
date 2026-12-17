@@ -1,58 +1,36 @@
-import React, { useState, useEffectf } from 'react'
-import styled from 'styled-components'
+import React, { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
+import { createSearch } from './search'
 
-const InputInstruction = styled.span``
-const InputWrapper = styled.div``
-const InputArea = styled.input``
-const OutputContainer = styled.div``
+const endpoint = 'https://us-central1-eng-interview.cloudfunctions.net/stock-api-proxy'
 
-const stockApi = async (userInput) => {
-  if (!userInput) {
-    return {
-      count: 0,
-      result: []
-    }
-  }
+function StockEngineSearchEngine() {
+  const [state, setState] = useState({ stocks: [], message: '' })
+  const search = useRef(null)
 
-  const URL = `https://us-central1-eng-interview.cloudfunctions.net/stock-api-proxy?q=${userInput}`
-  const result = await axios.get(URL);
-  return result?.data;
-}
-  
-const StockEngineSearchEngine = () => {
-
-  const [stocks, setStocks] = useState([]);
-  const inputAreaOnClick = async (e) => {
-    const userInput = e.target.value
-    const stockRespons = await stockApi(userInput);
-    const stockResponsClean = stockRespons?.result?.map(each => {
-      return {
-        description: each.description,
-        displaySymbol: each.displaySymbol
-      }
-    });
-    setStocks(stockResponsClean)
-  }
-
+  useEffect(() => {
+    const controller = createSearch(
+      async query => (await axios.get(endpoint, { params: { q: query } })).data,
+      setState
+    )
+    search.current = controller
+    return () => controller.cancel()
+  }, [])
 
   return (
-    <>
-      <InputWrapper> 
-        <InputInstruction>Input Query Here: </InputInstruction>
-        <InputArea onChange={inputAreaOnClick}/> 
-      </InputWrapper>
-
-
-      <OutputContainer>
-        {
-          stocks.map((each, idx) => {
-            return (<div key={idx}>{each.description}</div>)
-          })
-        }
-      </OutputContainer>
-    </>
+    <main>
+      <label htmlFor="stock">Company name or symbol</label>
+      <input id="stock" type="search" onChange={event => search.current.run(event.target.value)} />
+      <p role="status">{state.message}</p>
+      <ul>
+        {state.stocks.map(({ description, displaySymbol }, index) => (
+          <li key={`${displaySymbol}-${index}`}>
+            {displaySymbol && <strong>{displaySymbol} </strong>}{description}
+          </li>
+        ))}
+      </ul>
+    </main>
   )
 }
 
-export default StockEngineSearchEngine;
+export default StockEngineSearchEngine
